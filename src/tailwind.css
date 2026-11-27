@@ -1,0 +1,21 @@
+@layer theme, base, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "./ResumeCoach.tsx";
+
+/* Colors come from the page's RGB-channel tokens (see template.html),
+   so light/dark switch without rebuilding. */
+@theme inline {
+  --color-background: rgb(var(--background));
+  --color-surface: rgb(var(--surface));
+  --color-foreground: rgb(var(--foreground));
+  --color-cocoa: rgb(var(--cocoa));
+  --color-cocoa-light: rgb(var(--cocoa-light));
+  --color-border: rgb(var(--border));
+  --color-accent: rgb(var(--accent));
+  --color-accent-text: rgb(var(--accent-text));
+  --color-cream: rgb(var(--cream));
+  --font-page: var(--font-page);
+  --font-sans: var(--font-sans);
+}
