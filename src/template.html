@@ -2,42 +2,64 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&family=Gowun+Batang:wght@700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nanum+Myeongjo:wght@700;800&family=Noto+Sans+KR:wght@400;600;700&display=swap">
 <style>
-  /* Layout: one narrow column, one question per screen — a form on good paper.
-     Utility CSS below is precompiled from the component's Tailwind classes. */
+  /* ── Design system: 한지 & 먹 (Hanji & Ink) ─────────────────────
+     A letter written on hanji: warm fibrous paper, ink-black text, and a
+     vermilion seal (인주) as the only accent. One narrow column, one
+     question per screen. See docs/design-system.md for usage rules.
+
+     Color tokens are RGB channels so Tailwind can apply alpha
+     (e.g. bg-seal/10). Every text pairing meets WCAG AA; rule-strong
+     meets 3:1 for control borders. */
   :root {
-    --background: 245 246 242;   /* cool paper */
-    --surface: 255 255 253;      /* raised sheet */
-    --foreground: 28 34 31;      /* ink */
-    --cocoa: 58 69 64;           /* body text */
-    --cocoa-light: 88 100 94;    /* meta — AA on paper */
-    --border: 212 218 213;       /* hairline */
-    --accent: 38 104 79;         /* fountain-pen green */
-    --accent-text: 30 92 69;
-    --cream: 245 246 242;        /* text on ink-filled buttons */
-    --font-page: "Gowun Batang", "IBM Plex Sans KR", serif;
-    --font-sans: "IBM Plex Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    --paper: 246 241 231;        /* page — hanji */
+    --sheet: 255 252 245;        /* raised card */
+    --ink: 31 26 22;             /* headings, primary text, ink button */
+    --ink-2: 62 53 45;           /* body text              10.6:1 */
+    --ink-3: 107 95 83;          /* meta / hints            5.5:1 */
+    --rule: 217 205 184;         /* decorative hairline */
+    --rule-strong: 140 125 105;  /* input & control borders 3.5:1 */
+    --seal: 166 58 42;           /* 인주 — accent fills, focus, selection */
+    --seal-ink: 146 47 32;       /* accent text             7.0:1 */
+    --seal-wash: 166 58 42;      /* used at low alpha for selected bg */
+    --on-ink: 246 241 231;       /* text on ink/seal fills */
+    --paper-grain: 0.05;         /* texture strength */
+    --font-page: "Nanum Myeongjo", "Noto Serif KR", "AppleMyungjo", serif;
+    --font-sans: "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --background: 17 22 20; --surface: 26 33 30; --foreground: 236 241 238;
-      --cocoa: 198 208 203; --cocoa-light: 150 163 157; --border: 48 58 54;
-      --accent: 111 193 157; --accent-text: 138 211 178; --cream: 17 22 20;
+      --paper: 26 23 20; --sheet: 36 32 27; --ink: 242 234 223;
+      --ink-2: 214 204 190; --ink-3: 168 155 139; --rule: 64 56 48; --rule-strong: 125 111 96;
+      --seal: 232 129 110; --seal-ink: 240 154 136; --seal-wash: 232 129 110; --on-ink: 26 23 20;
+      --paper-grain: 0.05;
       color-scheme: dark;
     }
   }
   :root[data-theme="dark"] {
-    --background: 17 22 20; --surface: 26 33 30; --foreground: 236 241 238;
-    --cocoa: 198 208 203; --cocoa-light: 150 163 157; --border: 48 58 54;
-    --accent: 111 193 157; --accent-text: 138 211 178; --cream: 17 22 20;
+    --paper: 26 23 20; --sheet: 36 32 27; --ink: 242 234 223;
+    --ink-2: 214 204 190; --ink-3: 168 155 139; --rule: 64 56 48; --rule-strong: 125 111 96;
+    --seal: 232 129 110; --seal-ink: 240 154 136; --seal-wash: 232 129 110; --on-ink: 26 23 20;
+    --paper-grain: 0.05;
     color-scheme: dark;
   }
   body {
-    background: rgb(var(--background));
-    color: rgb(var(--foreground));
+    background-color: rgb(var(--paper));
+    color: rgb(var(--ink));
     font-family: var(--font-sans);
     word-break: keep-all;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Hanji fibres: a faint fractal-noise layer over the paper colour. */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: var(--paper-grain);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9 .035' numOctaves='3' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .32 0 0 0 0 .22 0 0 0 1.4 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
   }
   .wrap {
     max-width: 42rem;
@@ -48,12 +70,30 @@
   }
   h1, h2, h3 { text-wrap: balance; }
   p { text-wrap: pretty; }
-  :focus-visible { outline: 3px solid rgb(var(--accent)); outline-offset: 2px; border-radius: 6px; }
-  .masthead { margin-bottom: 2.5rem; padding-bottom: 1.5rem; border-bottom: 2px solid rgb(var(--border)); }
-  .eyebrow { font-size: 14px; letter-spacing: 0.06em; color: rgb(var(--accent-text)); font-weight: 600; }
-  .masthead h1 { font-family: var(--font-page); font-weight: 700; font-size: clamp(34px, 8vw, 52px); line-height: 1.15; margin: 0.5rem 0 0; }
-  .masthead p { margin: 0.9rem 0 0; font-size: 18px; line-height: 1.7; color: rgb(var(--cocoa)); max-width: 36rem; }
-  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  ::selection { background: rgb(var(--seal) / 0.22); }
+  :focus-visible { outline: 3px solid rgb(var(--seal)); outline-offset: 3px; border-radius: 8px; }
+
+  /* Masthead: title block ruled off like letterhead. */
+  .masthead { margin-bottom: 2.5rem; padding-bottom: 1.75rem; border-bottom: 1px solid rgb(var(--rule)); position: relative; }
+  .masthead::after { content: ""; position: absolute; left: 0; bottom: -4px; width: 3.5rem; height: 3px; background: rgb(var(--seal)); border-radius: 2px; }
+  .eyebrow { display: flex; align-items: center; gap: 0.6rem; font-size: 15px; letter-spacing: 0.04em; color: rgb(var(--seal-ink)); font-weight: 600; }
+  .eyebrow::before { content: "이"; display: inline-grid; place-items: center; width: 26px; height: 26px; border: 2px solid rgb(var(--seal)); border-radius: 5px; font-family: var(--font-page); font-weight: 800; font-size: 14px; letter-spacing: 0; transform: rotate(-4deg); }
+  .masthead h1 { font-family: var(--font-page); font-weight: 800; font-size: clamp(34px, 8vw, 50px); line-height: 1.2; letter-spacing: -0.01em; margin: 0.75rem 0 0; }
+  .masthead p { margin: 1rem 0 0; font-size: 18px; line-height: 1.75; color: rgb(var(--ink-2)); max-width: 36rem; }
+
+  /* Seal stamp (도장): marks a finished draft. Decorative only. */
+  .seal-stamp {
+    display: inline-grid; place-items: center; flex: none;
+    width: 76px; height: 76px; padding: 6px;
+    border: 3px solid rgb(var(--seal)); border-radius: 10px;
+    color: rgb(var(--seal)); font-family: var(--font-page); font-weight: 800;
+    font-size: 17px; line-height: 1.15; text-align: center;
+    transform: rotate(-8deg);
+    box-shadow: inset 0 0 0 2px rgb(var(--sheet)), inset 0 0 0 3px rgb(var(--seal) / 0.5);
+    animation: stamp 420ms cubic-bezier(.2,.9,.3,1.3) both;
+  }
+  @keyframes stamp { from { opacity: 0; transform: rotate(-8deg) scale(1.6); } to { opacity: 1; transform: rotate(-8deg) scale(1); } }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
 </style>
 <style>
 /*__CSS__*/

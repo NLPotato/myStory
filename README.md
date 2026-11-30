@@ -48,6 +48,7 @@ select created_at, answers from private.find_story('김순자');
 | --- | --- |
 | `src/ResumeCoach.tsx` | 앱 전체 (질문, 꼬리질문 규칙, 결과, 동의·백업) |
 | `src/template.html` | 페이지 껍데기, 색·글꼴 토큰 (밝은/어두운 모드) |
+| `docs/design-system.md` | 디자인 시스템 '한지 & 먹': 색·글자·모양 토큰과 컴포넌트 규칙 |
 | `src/tailwind.css` | Tailwind 설정 (빌드 때 필요한 클래스만 뽑아 인라인) |
 | `scripts/build.mjs` | `dist/index.html` 한 파일로 빌드 |
 | `supabase/schema.sql` | 백업용 데이터베이스 구조 (이미 적용됨) |

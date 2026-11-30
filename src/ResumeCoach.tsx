@@ -858,12 +858,19 @@ ${qa.join("\n\n")}`;
 
 /* ── component ───────────────────────────────────────────────── */
 
+/* Shared component recipes (design system: 한지 & 먹 — docs/design-system.md).
+   Touch targets: ≥56px for primary actions, ≥48px for everything else. */
 const field =
-  "w-full rounded-2xl border-2 border-border bg-surface px-4 py-3 text-[19px] leading-relaxed text-foreground placeholder:text-cocoa-light focus:border-accent focus:outline-none";
+  "w-full rounded-control border-2 border-rule-strong bg-sheet px-4 py-3 text-field text-ink placeholder:text-ink-3 transition-[border-color,box-shadow] focus:border-seal focus:outline-none focus:ring-4 focus:ring-seal/15";
+/** Ink-filled: the one main action per screen. */
 const primaryBtn =
-  "inline-flex min-h-[56px] items-center justify-center rounded-full bg-foreground px-8 text-[18px] font-semibold text-cream transition-transform hover:-translate-y-0.5 active:scale-[0.98] disabled:opacity-40 disabled:hover:translate-y-0";
+  "inline-flex min-h-[56px] items-center justify-center gap-2 rounded-full bg-ink px-8 text-body font-semibold text-on-ink shadow-press transition-[transform,box-shadow] hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0";
+/** Outlined on paper: every other action. */
 const secondaryBtn =
-  "inline-flex min-h-[52px] items-center justify-center rounded-full border-2 border-border bg-surface px-6 text-[17px] font-semibold text-foreground transition-colors hover:border-accent";
+  "inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border-2 border-rule-strong bg-sheet px-6 text-body font-semibold text-ink transition-colors hover:border-seal hover:text-seal-ink";
+/** Small primary/secondary for inline cards. */
+const primaryBtnSm = primaryBtn.replace("min-h-[56px]", "min-h-[52px]").replace("px-8", "px-6");
+const secondaryBtnSm = secondaryBtn.replace("bg-sheet", "bg-paper");
 
 type Saved = { answers: Answers; history: Step[] };
 
@@ -941,20 +948,20 @@ function PolishOnly() {
   }
 
   return (
-    <details className="mb-10 rounded-3xl border-2 border-border bg-surface p-5 sm:p-6">
-      <summary className="flex min-h-[48px] cursor-pointer items-center text-[18px] font-bold text-foreground">
+    <details className="mb-10 rounded-card border border-rule bg-sheet shadow-sheet p-5 sm:p-6">
+      <summary className="flex min-h-[48px] cursor-pointer items-center text-body font-bold text-ink">
         ✍️ 자기소개서를 이미 써 두셨나요? 다듬기만 하기 →
       </summary>
       <div className="mt-4 space-y-4">
-        <p className="text-[17px] leading-relaxed text-cocoa">
+        <p className="text-body leading-relaxed text-ink-2">
           질문에 답하지 않고, 이미 쓴 글을 AI에게 다듬어 달라고 부탁하는 방법입니다. 내 말투는
           살리고 맞춤법·띄어쓰기·순서만 고쳐 달라고 부탁합니다.
         </p>
         <div>
-          <label htmlFor="polish-letter" className="text-[17px] font-semibold text-foreground">
-            자기소개서를 여기에 붙여 넣으세요 <span className="font-normal text-cocoa-light">(선택)</span>
+          <label htmlFor="polish-letter" className="text-body font-semibold text-ink">
+            자기소개서를 여기에 붙여 넣으세요 <span className="font-normal text-ink-3">(선택)</span>
           </label>
-          <p className="mt-1 text-[15px] text-cocoa-light">
+          <p className="mt-1 text-caption text-ink-3">
             여기에 넣으면 부탁 문장과 함께 한 번에 복사됩니다. 비워 두면 부탁 문장만 복사되니, AI
             화면에서 자기소개서를 이어서 붙여 넣으세요.
           </p>
@@ -966,7 +973,7 @@ function PolishOnly() {
             onChange={(e) => setLetter(e.target.value)}
           />
         </div>
-        <ol className="list-decimal space-y-1 pl-6 text-[17px] leading-relaxed text-cocoa">
+        <ol className="list-decimal space-y-1 pl-6 text-body leading-relaxed text-ink-2">
           <li>
             <b>“다듬기 부탁 복사하기”</b>를 누릅니다.
           </li>
@@ -991,7 +998,7 @@ function PolishOnly() {
 function ResumeCoach() {
   const isClient = useSyncExternalStore(noop, () => true, () => false);
   const [consent, setConsentState] = useState<Consent | null>(() => loadConsent());
-  if (!isClient) return <p className="text-[18px] text-cocoa-light">불러오는 중…</p>;
+  if (!isClient) return <p className="text-body text-ink-3">불러오는 중…</p>;
 
   const setConsent = (c: Consent | null) => {
     try {
@@ -1006,7 +1013,7 @@ function ResumeCoach() {
     <>
       <PolishOnly />
       <Coach consent={consent} />
-      <p className="mt-12 border-t-2 border-border pt-4 text-[15px] text-cocoa-light">
+      <p className="mt-12 border-t border-rule pt-4 text-caption text-ink-3">
         {consent.mode === "save"
           ? "답이 자동으로 저장되고 있어요. 이름은 암호화되어 있습니다."
           : "답은 이 기기에만 저장되고 있어요."}{" "}
@@ -1133,9 +1140,9 @@ function Coach({ consent }: { consent: Consent }) {
 
   if (askReset) {
     return (
-      <section aria-labelledby="reset-title" className="rounded-3xl border-2 border-accent bg-surface p-6">
-        <h2 id="reset-title" className="font-page text-[26px] font-bold text-foreground">처음부터 다시 할까요?</h2>
-        <p className="mt-3 text-[18px] leading-relaxed text-cocoa">
+      <section aria-labelledby="reset-title" className="rounded-card border-2 border-seal bg-sheet shadow-sheet p-6">
+        <h2 id="reset-title" className="font-page text-h2 font-bold text-ink">처음부터 다시 할까요?</h2>
+        <p className="mt-3 text-body leading-relaxed text-ink-2">
           이 화면의 답이 모두 지워집니다. 이미 저장된 기록은 선생님 쪽에 그대로 남아 있습니다.
         </p>
         <div className="mt-6 flex flex-wrap gap-3">
@@ -1153,15 +1160,20 @@ function Coach({ consent }: { consent: Consent }) {
     return (
       <section aria-labelledby="done-title" className="space-y-10">
         <div>
-          <h2
-            id="done-title"
-            ref={headingRef}
-            tabIndex={-1}
-            className="font-page text-[30px] font-bold leading-tight text-foreground focus:outline-none"
-          >
-            수고하셨어요! 이력서 재료가 다 모였습니다.
-          </h2>
-          <p className="mt-3 text-[18px] leading-relaxed text-cocoa">
+          <div className="flex items-start justify-between gap-4">
+            <h2
+              id="done-title"
+              ref={headingRef}
+              tabIndex={-1}
+              className="font-page text-h2 font-bold text-ink focus:outline-none"
+            >
+              수고하셨어요! 이력서 재료가 다 모였습니다.
+            </h2>
+            <span className="seal-stamp" aria-hidden>
+              내<br />이야기
+            </span>
+          </div>
+          <p className="mt-3 text-body leading-relaxed text-ink-2">
             아래 <b>①번 초안</b>은 내가 한 말을 그대로 모은 것입니다. <b>②번 문장</b>을
             복사해서 ChatGPT·Claude·Gemini 중 하나에 붙여 넣으면, 부족한 부분은 AI가 몇 가지 더 물어본 뒤
             내 말투는 살리고 맞춤법과 순서만 다듬은 이력서를 만들어 줍니다.
@@ -1169,11 +1181,11 @@ function Coach({ consent }: { consent: Consent }) {
         </div>
 
         {thin.length > 0 && (
-          <div className="rounded-3xl border-2 border-border bg-surface p-5 sm:p-7">
-            <h3 className="text-[20px] font-bold text-foreground">
+          <div className="rounded-card border border-rule bg-sheet shadow-sheet p-5 sm:p-7">
+            <h3 className="text-h3 font-bold text-ink">
               조금 더 채우면 좋은 부분이 있어요
             </h3>
-            <p className="mt-2 text-[17px] leading-relaxed text-cocoa">
+            <p className="mt-2 text-body leading-relaxed text-ink-2">
               아래 항목은 내용이 짧아서 이력서에 쓸 이야기가 부족할 수 있어요. 눌러서 보충해
               보세요. 그대로 넘어가도 괜찮습니다.
             </p>
@@ -1188,8 +1200,8 @@ function Coach({ consent }: { consent: Consent }) {
         )}
 
         <div>
-          <h3 className="text-[20px] font-bold text-foreground">① 내 말 그대로 모은 초안</h3>
-          <pre className="mt-3 max-h-[420px] overflow-auto whitespace-pre-wrap rounded-2xl border-2 border-border bg-surface p-5 font-sans text-[17px] leading-relaxed text-foreground">
+          <h3 className="text-h3 font-bold text-ink">① 내 말 그대로 모은 초안</h3>
+          <pre className="mt-3 max-h-[420px] overflow-auto whitespace-pre-wrap rounded-control border border-rule shadow-sheet bg-sheet p-5 font-sans text-body leading-relaxed text-ink">
             {draft}
           </pre>
           <div className="mt-3 flex flex-wrap gap-3">
@@ -1199,9 +1211,9 @@ function Coach({ consent }: { consent: Consent }) {
           </div>
         </div>
 
-        <div className="rounded-3xl border-2 border-accent bg-surface p-5 sm:p-7">
-          <h3 className="text-[20px] font-bold text-foreground">② AI에게 다듬어 달라고 부탁하기</h3>
-          <ol className="mt-3 list-decimal space-y-1 pl-6 text-[18px] leading-relaxed text-cocoa">
+        <div className="rounded-card border-2 border-seal bg-sheet shadow-sheet p-5 sm:p-7">
+          <h3 className="text-h3 font-bold text-ink">② AI에게 다듬어 달라고 부탁하기</h3>
+          <ol className="mt-3 list-decimal space-y-1 pl-6 text-body leading-relaxed text-ink-2">
             <li>
               아래 <b>“부탁 문장 복사하기”</b>를 누릅니다.
             </li>
@@ -1218,10 +1230,10 @@ function Coach({ consent }: { consent: Consent }) {
             <AiLinks />
           </div>
           <details className="mt-5">
-            <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-[17px] font-semibold text-accent-text">
+            <summary className="inline-flex min-h-[44px] cursor-pointer items-center text-body font-semibold text-seal-ink">
               부탁 문장 미리 보기
             </summary>
-            <pre className="mt-2 max-h-[360px] overflow-auto whitespace-pre-wrap rounded-2xl border border-border bg-background p-4 font-sans text-[15px] leading-relaxed text-cocoa">
+            <pre className="mt-2 max-h-[360px] overflow-auto whitespace-pre-wrap rounded-control border border-rule bg-paper p-4 font-sans text-caption leading-relaxed text-ink-2">
               {prompt}
             </pre>
           </details>
@@ -1253,8 +1265,8 @@ function Coach({ consent }: { consent: Consent }) {
     <section aria-labelledby="q-title">
       {/* progress */}
       <div className="mb-6">
-        <div className="flex items-baseline justify-between gap-3 text-[15px] text-cocoa-light">
-          <span className="font-semibold text-accent-text">{q.section}</span>
+        <div className="flex items-baseline justify-between gap-3 text-caption text-ink-3">
+          <span className="font-semibold text-seal-ink">{q.section}</span>
           <span className="flex items-baseline gap-3">
             <SyncBadge mode={consent.mode} state={sync} />
             <span>
@@ -1262,40 +1274,40 @@ function Coach({ consent }: { consent: Consent }) {
             </span>
           </span>
         </div>
-        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-surface" aria-hidden>
+        <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-rule" aria-hidden>
           <div
-            className="h-full rounded-full bg-accent transition-[width] duration-300"
+            className="h-full rounded-full bg-seal transition-[width] duration-300"
             style={{ width: `${(position / visibleQs.length) * 100}%` }}
           />
         </div>
       </div>
 
       {probe && (
-        <div className="mb-4 rounded-2xl bg-surface px-4 py-3 text-[16px] leading-relaxed text-cocoa">
-          <p className="font-semibold text-accent-text">
+        <div className="mb-5 rounded-r-control border-l-4 border-seal bg-sheet px-4 py-3 shadow-sheet text-label leading-relaxed text-ink-2">
+          <p className="font-semibold text-seal-ink">
             {lazyMain
               ? "짧게 답해 주셨네요. 하나씩 여쭤볼게요, 떠오르는 대로 적어 주세요."
               : "좋아요! 이력서에 쓸 수 있게 조금만 더 들어 볼게요."}
           </p>
-          <p className="mt-1 line-clamp-2 text-cocoa-light">지금까지: “{combined(q, answers)}”</p>
+          <p className="mt-1 line-clamp-2 text-ink-3">지금까지: “{combined(q, answers)}”</p>
         </div>
       )}
       <h2
         id="q-title"
         ref={headingRef}
         tabIndex={-1}
-        className="font-page text-[26px] sm:text-[30px] font-bold leading-snug text-foreground focus:outline-none"
+        className="font-page text-h2 font-bold leading-snug text-ink focus:outline-none"
       >
         {title}
       </h2>
-      {help && <p className="mt-3 text-[18px] leading-relaxed text-cocoa">{help}</p>}
+      {help && <p className="mt-3 text-body leading-relaxed text-ink-2">{help}</p>}
 
       <div className="mt-6">
         {isLong && (
           <>
             {chips && chips.length > 0 && (
               <div className="mb-5">
-                <p className="mb-2 text-[16px] font-semibold text-foreground">
+                <p className="mb-2 text-label font-semibold text-ink">
                   해당하는 것을 눌러 보세요 (여러 개 가능)
                 </p>
                 <div className="flex flex-wrap gap-2">
@@ -1307,10 +1319,10 @@ function Coach({ consent }: { consent: Consent }) {
                         type="button"
                         aria-pressed={on}
                         onClick={() => toggleChip(c)}
-                        className={`inline-flex min-h-[48px] items-center rounded-full border-2 px-4 text-[17px] transition-colors ${
+                        className={`inline-flex min-h-[48px] items-center rounded-full border-2 px-4 text-body transition-colors ${
                           on
-                            ? "border-accent bg-accent/15 font-semibold text-foreground"
-                            : "border-border bg-background text-foreground hover:border-accent"
+                            ? "border-seal bg-seal-wash font-semibold text-ink"
+                            : "border-rule-strong bg-paper text-ink hover:border-seal"
                         }`}
                       >
                         {on ? "✓ " : ""}
@@ -1323,7 +1335,7 @@ function Coach({ consent }: { consent: Consent }) {
             )}
             {templates && templates.length > 0 && (
               <div className="mb-5">
-                <p className="mb-2 text-[16px] font-semibold text-foreground">
+                <p className="mb-2 text-label font-semibold text-ink">
                   ✏️ 빈칸만 채워서 쓰기 — 마음에 드는 틀을 눌러 보세요
                 </p>
                 <div className="flex flex-col gap-3">
@@ -1343,7 +1355,7 @@ function Coach({ consent }: { consent: Consent }) {
                         key={`${key}-${i}`}
                         type="button"
                         onClick={() => setOpenTpl(i)}
-                        className="rounded-2xl border-2 border-dashed border-border bg-background px-4 py-3 text-left text-[17px] leading-relaxed text-cocoa transition-colors hover:border-accent"
+                        className="rounded-control border-2 border-dashed border-rule-strong bg-paper px-4 py-3 text-left text-body leading-relaxed text-ink-2 transition-colors hover:border-seal"
                       >
                         <TemplatePreview tpl={tpl} />
                       </button>
@@ -1360,7 +1372,7 @@ function Coach({ consent }: { consent: Consent }) {
               placeholder={q.placeholder && !probe ? q.placeholder : "편하게 말하듯이 적어 주세요."}
               onChange={(e) => set(e.target.value)}
             />
-            <p className="mt-2 text-[15px] text-cocoa-light">
+            <p className="mt-2 text-caption text-ink-3">
               🎤 타자가 어려우면 스마트폰 키보드의 마이크 버튼을 눌러 말로 입력해도 됩니다.
             </p>
           </>
@@ -1400,17 +1412,17 @@ function Coach({ consent }: { consent: Consent }) {
                       set(opt);
                     }
                   }}
-                  className={`flex min-h-[56px] items-center gap-3 rounded-2xl border-2 px-5 text-left text-[18px] transition-colors ${
+                  className={`flex min-h-[56px] items-center gap-3 rounded-control border-2 px-5 text-left text-body transition-colors ${
                     selected
-                      ? "border-accent bg-surface font-semibold text-foreground"
-                      : "border-border bg-background text-cocoa hover:border-accent"
+                      ? "border-seal bg-seal-wash font-semibold text-ink"
+                      : "border-rule-strong bg-paper text-ink-2 hover:border-seal"
                   }`}
                 >
                   <span
                     aria-hidden
-                    className={`flex h-6 w-6 shrink-0 items-center justify-center border-2 text-[14px] ${
+                    className={`flex h-6 w-6 shrink-0 items-center justify-center border-2 text-caption ${
                       q.kind === "multi" ? "rounded-md" : "rounded-full"
-                    } ${selected ? "border-accent bg-accent text-cream" : "border-border"}`}
+                    } ${selected ? "border-seal bg-seal text-on-ink" : "border-rule-strong"}`}
                   >
                     {selected ? "✓" : ""}
                   </span>
@@ -1436,7 +1448,7 @@ function Coach({ consent }: { consent: Consent }) {
         <button
           type="button"
           onClick={restart}
-          className="mt-8 inline-flex min-h-[44px] items-center text-[15px] text-cocoa-light underline underline-offset-4"
+          className="mt-8 inline-flex min-h-[44px] items-center text-caption text-ink-3 underline underline-offset-4"
         >
           처음부터 다시 하기
         </button>
@@ -1455,7 +1467,7 @@ function TemplatePreview({ tpl }: { tpl: string }) {
     <>
       {splitTpl(tpl).map((part, i) =>
         i % 2 ? (
-          <span key={i} className="mx-0.5 border-b-2 border-accent px-1 text-cocoa-light">
+          <span key={i} className="mx-0.5 border-b-2 border-seal px-1 text-ink-3">
             {part}
           </span>
         ) : (
@@ -1484,9 +1496,9 @@ function TemplateFill({
     parts.map((part, i) => (i % 2 ? fills[i]?.trim() || "[  ]" : part)).join("");
 
   return (
-    <div className="rounded-2xl border-2 border-accent bg-surface p-4">
-      <p className="mb-2 text-[15px] text-cocoa-light">밑줄 칸을 눌러 채워 주세요. 모르는 칸은 비워 둬도 돼요.</p>
-      <div className="text-[18px] leading-[2.6] text-foreground">
+    <div className="rounded-control border-2 border-seal bg-sheet p-4">
+      <p className="mb-2 text-caption text-ink-3">밑줄 칸을 눌러 채워 주세요. 모르는 칸은 비워 둬도 돼요.</p>
+      <div className="text-body leading-[2.6] text-ink">
         {parts.map((part, i) =>
           i % 2 ? (
             <input
@@ -1496,7 +1508,7 @@ function TemplateFill({
               value={fills[i] ?? ""}
               onChange={(e) => setFills((f) => ({ ...f, [i]: e.target.value }))}
               autoFocus={i === 1}
-              className="mx-1 inline-block max-w-full rounded-lg border-b-2 border-accent bg-background px-2 py-1 align-baseline text-[18px] leading-normal text-foreground placeholder:text-cocoa-light focus:outline-none"
+              className="mx-1 inline-block max-w-full rounded-lg border-b-2 border-seal bg-paper px-2 py-1 align-baseline text-body leading-normal text-ink placeholder:text-ink-3 focus:outline-none"
               style={{ width: `${Math.min(Math.max(part.length, 4) + 2, 22)}em` }}
             />
           ) : (
@@ -1509,14 +1521,14 @@ function TemplateFill({
           type="button"
           disabled={!filled}
           onClick={() => onInsert(compose())}
-          className="inline-flex min-h-[52px] items-center justify-center rounded-full bg-foreground px-6 text-[17px] font-semibold text-cream disabled:opacity-40"
+          className={primaryBtnSm}
         >
           답변에 넣기 ↓
         </button>
         <button
           type="button"
           onClick={onCancel}
-          className="inline-flex min-h-[52px] items-center justify-center rounded-full border-2 border-border bg-background px-5 text-[17px] text-foreground"
+          className={secondaryBtnSm}
         >
           닫기
         </button>
@@ -1578,7 +1590,7 @@ function SyncBadge({ mode, state }: { mode: Consent["mode"]; state: "idle" | "sa
   const text =
     state === "saving" ? "저장 중…" : state === "saved" ? "✓ 저장됨" : state === "error" ? "⚠ 저장 안 됨" : "";
   return (
-    <span role="status" aria-live="polite" className={state === "error" ? "font-semibold text-foreground" : ""}>
+    <span role="status" aria-live="polite" className={state === "error" ? "font-semibold text-ink" : ""}>
       {text}
     </span>
   );
@@ -1591,36 +1603,36 @@ function ConsentScreen({ onDone }: { onDone: (c: Consent) => void }) {
 
   return (
     <section aria-labelledby="consent-title" className="space-y-6">
-      <h2 id="consent-title" className="font-page text-[28px] font-bold leading-snug text-foreground">
+      <h2 id="consent-title" className="font-page text-h2 font-bold leading-snug text-ink">
         시작하기 전에 꼭 읽어 주세요
       </h2>
-      <div className="rounded-3xl border-2 border-border bg-surface p-5 text-[18px] leading-relaxed text-cocoa sm:p-6">
-        <p className="font-semibold text-foreground">이 앱은 여러분이 쓴 답을 자동으로 저장합니다.</p>
+      <div className="rounded-card border border-rule bg-sheet shadow-sheet p-5 text-body leading-relaxed text-ink-2 sm:p-6">
+        <p className="font-semibold text-ink">이 앱은 여러분이 쓴 답을 자동으로 저장합니다.</p>
         <ol className="mt-3 list-decimal space-y-2 pl-6">
           <li>
-            <b className="text-foreground">답이 지워지지 않게</b> — 쓰는 도중에 화면이 꺼지거나 실수로 지워져도 답이
+            <b className="text-ink">답이 지워지지 않게</b> — 쓰는 도중에 화면이 꺼지거나 실수로 지워져도 답이
             남아 있도록 자동으로 저장합니다.
           </li>
           <li>
-            <b className="text-foreground">이 앱을 더 좋게 만들기 위해</b> — 선생님이 여러분의 답을 보고 이
+            <b className="text-ink">이 앱을 더 좋게 만들기 위해</b> — 선생님이 여러분의 답을 보고 이
             자기소개서 도우미를 더 정교하게 다듬는 데 씁니다.
           </li>
           <li>
-            <b className="text-foreground">이름은 암호화합니다</b> — 이름은 원래대로 되돌릴 수 없는 방식으로
+            <b className="text-ink">이름은 암호화합니다</b> — 이름은 원래대로 되돌릴 수 없는 방식으로
             암호화해서 저장합니다. 저장된 기록만 보고는 누구의 것인지 알아볼 수 없습니다.
           </li>
         </ol>
-        <p className="mt-4 text-[16px] text-cocoa-light">
+        <p className="mt-4 text-label text-ink-3">
           장애나 건강 이야기를 적으면 그 내용도 함께 저장됩니다. 원하지 않으면 그 질문은 건너뛰세요. 동의하지 않아도
           앱은 똑같이 쓸 수 있고, 그때는 이 기기에만 저장됩니다.
         </p>
       </div>
 
       <div>
-        <label htmlFor="consent-name" className="text-[18px] font-semibold text-foreground">
+        <label htmlFor="consent-name" className="text-body font-semibold text-ink">
           이름
         </label>
-        <p className="mt-1 text-[15px] text-cocoa-light">이력서에는 들어가지 않고, 암호화해서 기록을 구분하는 데만 씁니다.</p>
+        <p className="mt-1 text-caption text-ink-3">이력서에는 들어가지 않고, 암호화해서 기록을 구분하는 데만 씁니다.</p>
         <input
           id="consent-name"
           className={`${field} mt-2 min-h-[56px]`}
@@ -1631,12 +1643,12 @@ function ConsentScreen({ onDone }: { onDone: (c: Consent) => void }) {
         />
       </div>
 
-      <label className="flex min-h-[56px] cursor-pointer items-center gap-3 rounded-2xl border-2 border-border bg-background px-4 text-[18px] text-foreground">
+      <label className="flex min-h-[56px] cursor-pointer items-center gap-3 rounded-control border-2 border-rule-strong bg-paper px-4 text-body text-ink">
         <input
           type="checkbox"
           checked={agree}
           onChange={(e) => setAgree(e.target.checked)}
-          className="h-6 w-6 shrink-0 accent-[rgb(var(--accent))]"
+          className="h-6 w-6 shrink-0 accent-[rgb(var(--seal))]"
         />
         위 내용을 읽었고, 답을 저장하는 데 동의합니다.
       </label>
