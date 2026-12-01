@@ -776,14 +776,18 @@ const visible = (q: Question, a: Answers) => !q.show || q.show(a);
 
 /** The main answer: the picked option / text, plus any free-text detail. */
 const mainText = (q: Question, a: Answers) =>
-  [str(a[q.id]), q.detail ? str(a[DKEY(q.id)]) : ""].filter(Boolean).join(" — ");
+  [str(a[q.id]), q.detail ? str(a[DKEY(q.id)]) : ""].filter(Boolean).join(", ");
 
 /** Everything the learner has said for a question so far (main + probes),
     or with `upto`, only the main answer and the probes before probes[upto]. */
 function combined(q: Question, a: Answers, upto = q.probes?.length ?? 0) {
   const parts = [mainText(q, a)];
   q.probes?.slice(0, upto).forEach((_, i) => parts.push(str(a[PKEY(q.id, i + 1)])));
-  return parts.filter(Boolean).join(" ");
+  // Learners often omit the full stop: keep each part a sentence of its own.
+  return parts
+    .filter(Boolean)
+    .map((t, i, all) => (i < all.length - 1 && !/[.!?…~)"”'’。]$/.test(t.trim()) ? `${t.trim()}.` : t))
+    .join(" ");
 }
 
 function nextStep(cur: Step, a: Answers): Step {
@@ -1612,7 +1616,10 @@ function joinSeam(fill: string, right: string): [string, string] {
     // "{몇 년} 동안" + "10년 동안" → one "동안".
     const next = right.trim().split(/\s+/)[0]?.replace(/[.,!?]+$/, "");
     const words = fill.split(/\s+/);
-    if (next && words.length > 1 && words[words.length - 1] === next) return [words.slice(0, -1).join(" "), right];
+    if (next && words.length > 1 && words[words.length - 1] === next) {
+      while (words.length > 1 && words[words.length - 1] === next) words.pop();
+      return [words.join(" "), right];
+    }
   } else {
     // "{어디서}에서" + "식당에서", "{장점}입니다" + "성실함입니다".
     const next = right.match(/^[가-힣]+/)?.[0];
@@ -1636,7 +1643,8 @@ function composeTemplate(parts: string[], fills: Record<number, string>, empty =
     if (/\s$/.test(left)) {
       const prev = left.trim().split(/\s+/).pop();
       const words = fill.split(" ");
-      if (prev && words.length > 1 && words[0] === prev) fill = words.slice(1).join(" ");
+      while (prev && words.length > 1 && words[0] === prev) words.shift();
+      fill = words.join(" ");
     }
     [out[i], out[i + 1]] = joinSeam(fill, out[i + 1] ?? "");
   }
