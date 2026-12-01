@@ -58,6 +58,10 @@ type Question = Helpers & {
   options?: string[];
   optional?: boolean;
   placeholder?: string;
+  /** "choice" only: an optional free-text box (saved under DKEY(id)) next to the options. */
+  detail?: string;
+  /** "multi" only: at most this many options can be ticked. */
+  max?: number;
   show?: (a: Answers) => boolean;
   probes?: Probe[];
 };
@@ -65,15 +69,27 @@ type Question = Helpers & {
 const str = (v: Answers[string] | undefined) =>
   Array.isArray(v) ? v.join(", ") : (v ?? "").trim();
 
+/** Name of the training course, used in help text. Change it per class. */
+const TRAINING = "직업훈련";
+
 /* — answer checks (deliberately forgiving; they only decide whether to ask more) — */
 const len = (t: string) => t.replace(/\s/g, "").length;
+/** A real quantity: digits/한글 numbers with a unit, a duration in years, or a
+    year range. A bare "년" ("작년", "몇 년", "2015년") is not a number fact. */
 const hasNumber = (t: string) =>
-  /[0-9]|[한두세네다섯여섯]\s?(번|명|달|해|가지|시간|살|개|군데)|여러|몇|년|개월|매일|매주|매달/.test(t);
+  /\d+\s?(명|분|개월|달|주일?|건|개|%|퍼센트|시간|곳|군데|번|회|가지|살|원|만\s?원|천\s?원|kg|킬로|장|권|박스|상자|대|인분|그릇|평|가구)/.test(t) ||
+  /(^|[^\d])\d{1,2}\s?(년|해)/.test(t) ||
+  /\d+\s?일\s?(동안|만에|간)/.test(t) ||
+  /(\d{2,4})\s?년?\s?(부터|~|-|에서)\s?(\d{2,4}\s?년|지금|현재|올해)/.test(t) ||
+  /(한|두|세|네|다섯|여섯|일곱|여덟|아홉|열|스무|서른|마흔|쉰|[이삼사오육칠팔구]?십|백|천)\s?(번|명|달|해|년|개월|가지|시간|살|개|군데|곳|건|주)/.test(t) ||
+  /(매일|매주|매달|하루에|일주일에|한 달에|한달에)/.test(t);
+/** Concrete things the learner did — a bare "했/하고/해요" doesn't count. */
 const hasAction = (t: string) =>
-  /(했|하고|해서|해요|맡|만들|챙기|챙겼|정리|가르|도와|도왔|배웠|관리|준비|계산|운전|요리|청소|돌봤|돌보|상담|안내|팔|판매|기록|적었|썼)/.test(t);
+  /(맡|만들|챙기|챙겼|정리|가르|도와|도왔|돕|배웠|관리|준비|계산|운전|요리|청소|돌봤|돌보|상담|안내|팔았|팔고|팔아|판매|기록|적었|썼|포장|옮기|옮겼|날랐|나르|접수|응대|확인|점검|입력|작성|배달|설거지|손질|수리|고쳤|고치|바꿨|바꾸|나눠|모았|조립|검사|주문|발송|설명|연습|찾아봤|물어봤|그렸|꾸몄|키웠|가꿨)/.test(t) ||
+  /[가-힣]{2,}(을|를)\s?(했|하고|해서|합니다|해요|하며|하면서)/.test(t);
 const hasResult = (t: string) =>
-  /(덕분|그래서|결과|칭찬|고맙|고마워|끝냈|늘었|줄었|좋아|인정|믿|맡기|부탁|찾아|상|뿌듯|다시)/.test(t);
-const hasMoment = (t: string) => /(때|적|날|당시|처음|한번은|한 번은|작년|예전|년)/.test(t);
+  /(덕분|그래서|결과|칭찬|고맙|고마워|끝냈|늘었|줄었|좋아(졌|했|하셨|해 주)|인정|믿|맡기|부탁|찾아(와|오)|상을 받|상 받|상장|표창|뿌듯|다시 (부탁|찾|불러|맡))/.test(t);
+const hasMoment = (t: string) => /(때|적이|적에|날|당시|처음|한번은|한 번은|작년|예전|년)/.test(t);
 const isLazy = (t: string) =>
   len(t) < 15 || /^(없|몰라|모르|그냥|글쎄|딱히|별로|잘 모)/.test(t.trim());
 
@@ -121,6 +137,14 @@ const MOTIVE_CHIPS: Chip[] = [
   { label: "남에게 도움", text: "제 경험으로 다른 사람에게 도움이 되고 싶어요." },
   { label: "내 일 갖기", text: "제 이름으로 하는 일을 갖고 싶어요." },
 ];
+
+/** The learner's own words: chip sentences removed, so tapping chips alone
+    doesn't count toward length / THIN or satisfy a probe. */
+const CHIP_TEXTS = [...STRENGTH_CHIPS, ...WEAKNESS_CHIPS, ...MOTIVE_CHIPS].map((c) => c.text);
+const ownWords = (t: string) =>
+  CHIP_TEXTS.reduce((s, c) => s.split(c).join(" "), t).replace(/\s+/g, " ").trim();
+
+const GOAL_OPTIONS = ["사무 보조", "미술·디자인", "매장·서비스", "생산·포장", "돌봄", "아직 모르겠어요"];
 
 /* ── "경험 이야기": competency-based (STAR) interview topics ───────
    Adapted from the standard Korean competency-interview set (문제 해결,
@@ -192,7 +216,7 @@ const STORIES: Story[] = [
     key: "learn",
     label: "처음 해 보는 걸 빨리 배운 경험",
     title: "처음 해 보는 걸 짧은 시간에 배워서 써먹은 적이 있나요?",
-    help: "이번 AI·정보기술 훈련, 스마트폰, 새 기계, 새로 맡은 일 모두 좋아요.",
+    help: `이번 ${TRAINING}, 스마트폰, 새 기계, 새로 맡은 일 모두 좋아요.`,
     templates: [
       "{언제} {처음 배운 것}을 배워야 했습니다. {며칠이나 몇 주} 만에 익혀서 {어디에} 써먹었습니다.",
     ],
@@ -394,9 +418,10 @@ const STORY_QUESTIONS: Question[] = [
     id: "stories",
     section: "경험 이야기",
     title: "아래 중에서 떠오르는 경험이 있는 것을 1~2개 골라 주세요.",
-    help: "면접에서 자주 묻는 질문들입니다. 고른 것마다 그때 상황, 내가 한 일, 결과를 차례로 여쭤볼게요. 떠오르는 게 없으면 건너뛰어도 됩니다.",
+    help: "딱 1개만 골라도 충분해요. 면접에서 자주 묻는 질문들입니다. 고른 것마다 그때 상황, 내가 한 일, 결과를 차례로 여쭤볼게요. 떠오르는 게 없으면 건너뛰어도 됩니다.",
     kind: "multi",
     options: STORIES.map((s) => s.label),
+    max: 2,
     optional: true,
   },
   ...STORIES.map<Question>((s) => ({
@@ -431,10 +456,11 @@ const QUESTIONS: Question[] = [
   {
     id: "goal",
     section: "기본 정보",
-    title: "어떤 일을 해 보고 싶으세요?",
-    help: "정확하지 않아도 돼요. \"사무 보조\", \"사람 만나는 일\", \"아직 모르겠어요\"도 좋은 답입니다.",
-    kind: "short",
-    placeholder: "예: 컴퓨터로 하는 사무 보조 일",
+    title: "해 보고 싶은 일에 가까운 걸 골라 주세요. 몰라도 괜찮아요.",
+    help: "하나만 고르면 됩니다. 딱 맞는 게 없으면 \"아직 모르겠어요\"를 고르거나 아래에 직접 적어도 돼요.",
+    kind: "choice",
+    options: GOAL_OPTIONS,
+    detail: "예: 컴퓨터로 하는 사무 보조 일",
   },
   {
     id: "workType",
@@ -528,9 +554,9 @@ const QUESTIONS: Question[] = [
     id: "edu",
     section: "배운 것",
     title: "배운 것이나 자격증이 있으면 적어 주세요.",
-    help: "지금 듣고 있는 AI·정보기술 훈련도 꼭 적어 주세요. 학교, 학원, 자격증, 혼자 배운 것 모두 좋아요.",
+    help: `지금 듣고 있는 ${TRAINING}도 꼭 적어 주세요. 학교, 학원, 자격증, 혼자 배운 것 모두 좋아요.`,
     kind: "text",
-    placeholder: "예: 2026년 AI·정보기술 직업훈련 수강 중, 운전면허 1종 보통",
+    placeholder: `예: 2026년 ${TRAINING} 수강 중, 운전면허 1종 보통`,
     templates: [
       "지금 {훈련 이름}을 듣고 있습니다. 여기서 {배운 것}을 배웠습니다. 그 밖에 {자격증이나 학교}가 있습니다.",
     ],
@@ -690,7 +716,7 @@ const QUESTIONS: Question[] = [
       {
         title: "이번 훈련에서 배운 것 중에 일하면서 꼭 써 보고 싶은 게 있으세요?",
         templates: ["훈련에서 배운 {배운 것}을 일하면서 {어떤 일}에 써 보고 싶습니다."],
-        need: (t) => !/(컴퓨터|AI|인공지능|엑셀|훈련|배운|문서|스마트폰)/.test(t),
+        need: (t) => !/(컴퓨터|AI|인공지능|엑셀|훈련|배운|문서|스마트폰|미술|그림|디자인|체육|운동)/.test(t),
       },
       {
         title: "일하게 되면 어떤 직원이 되고 싶으세요?",
@@ -733,6 +759,8 @@ const QUESTIONS: Question[] = [
 
 const BY_ID = Object.fromEntries(QUESTIONS.map((q) => [q.id, q]));
 const PKEY = (id: string, p: number) => (p === 0 ? id : `${id}__p${p}`);
+/** Optional free text beside a choice question (e.g. goal → "goal__detail"). */
+const DKEY = (id: string) => `${id}__detail`;
 const STORAGE_KEY = "my-story-resume-v1";
 
 /** p = 0 is the main question; p = n is probes[n - 1]. */
@@ -741,10 +769,15 @@ const DONE = "__done";
 
 const visible = (q: Question, a: Answers) => !q.show || q.show(a);
 
-/** Everything the learner has said for a question so far (main + probes). */
-function combined(q: Question, a: Answers) {
-  const parts = [str(a[q.id])];
-  q.probes?.forEach((_, i) => parts.push(str(a[PKEY(q.id, i + 1)])));
+/** The main answer: the picked option / text, plus any free-text detail. */
+const mainText = (q: Question, a: Answers) =>
+  [str(a[q.id]), q.detail ? str(a[DKEY(q.id)]) : ""].filter(Boolean).join(" — ");
+
+/** Everything the learner has said for a question so far (main + probes),
+    or with `upto`, only the main answer and the probes before probes[upto]. */
+function combined(q: Question, a: Answers, upto = q.probes?.length ?? 0) {
+  const parts = [mainText(q, a)];
+  q.probes?.slice(0, upto).forEach((_, i) => parts.push(str(a[PKEY(q.id, i + 1)])));
   return parts.filter(Boolean).join(" ");
 }
 
@@ -752,9 +785,11 @@ function nextStep(cur: Step, a: Answers): Step {
   const q = BY_ID[cur.id];
   // Only dig deeper if they actually started answering (skip ≠ probe).
   if (q.probes && str(a[q.id])) {
-    const all = combined(q, a);
     for (let i = cur.p; i < q.probes.length; i++) {
-      if (q.probes[i].need(all)) return { id: q.id, p: i + 1 };
+      // Judge each probe only on what was said before it (in the learner's own
+      // words), so an answer given to a later probe — e.g. after going back —
+      // never makes an earlier probe disappear.
+      if (q.probes[i].need(ownWords(combined(q, a, i)))) return { id: q.id, p: i + 1 };
     }
   }
   for (let i = QUESTIONS.indexOf(q) + 1; i < QUESTIONS.length; i++) {
@@ -782,7 +817,7 @@ function thinSections(a: Answers) {
   ];
   return all.filter(({ id }) => {
     const q = BY_ID[id];
-    return visible(q, a) && len(combined(q, a)) < THIN;
+    return visible(q, a) && len(ownWords(combined(q, a))) < THIN;
   });
 }
 
@@ -793,7 +828,7 @@ function buildDraft(a: Answers) {
   L.push("[이력서 초안 — 아직 다듬지 않은, 내 말 그대로]", "");
   L.push("■ 기본 정보");
   line("나이대", str(a.age));
-  line("희망 분야", str(a.goal));
+  line("희망 분야", mainText(BY_ID.goal, a));
   line("희망 근무 조건", str(a.condition));
   L.push("", "■ 경력 및 경험");
   line("구분", str(a.workType));
@@ -823,7 +858,7 @@ function buildPrompt(a: Answers) {
   const qa: string[] = [];
   for (const q of QUESTIONS) {
     if (!visible(q, a)) continue;
-    const v = str(a[q.id]);
+    const v = mainText(q, a);
     if (v) qa.push(`Q. ${q.title}\nA. ${v}`);
     q.probes?.forEach((pr, i) => {
       const m = str(a[PKEY(q.id, i + 1)]);
@@ -870,9 +905,18 @@ type Saved = { answers: Answers; history: Step[] };
 function loadSaved(): Saved | null {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null");
-    if (saved?.answers && Array.isArray(saved.history) && saved.history.length) return saved;
+    if (saved?.answers && Array.isArray(saved.history) && saved.history.length)
+      return { ...saved, answers: upgradeAnswers(saved.answers) };
   } catch {}
   return null;
+}
+
+/** Older snapshots stored `goal` as free text: keep it as the "직접 쓰기" text. */
+function upgradeAnswers(a: Answers): Answers {
+  const g = a.goal;
+  if (typeof g !== "string" || !g.trim() || GOAL_OPTIONS.includes(g) || str(a[DKEY("goal")])) return a;
+  const { goal: _old, ...rest } = a;
+  return { ...rest, [DKEY("goal")]: g };
 }
 
 const noop = () => () => {};
@@ -1077,8 +1121,11 @@ function Coach({ consent }: { consent: Consent }) {
   const position = q ? visibleQs.findIndex((x) => x.id === q.id) + 1 : visibleQs.length;
 
   const set = (v: string | string[]) => setAnswers((a) => ({ ...a, [key]: v }));
+  const dkey = q?.detail && step.p === 0 ? DKEY(q.id) : "";
+  const detailRaw = dkey && typeof answers[dkey] === "string" ? (answers[dkey] as string) : "";
 
-  const canNext = !q || q.optional || step.p > 0 || str(value).length > 0;
+  const answered = str(value).length > 0 || detailRaw.trim().length > 0;
+  const canNext = !q || q.optional || step.p > 0 || answered;
 
   function push(s: Step) {
     setOpenTpl(null);
@@ -1360,22 +1407,23 @@ function Coach({ consent }: { consent: Consent }) {
               placeholder={q.placeholder && !probe ? q.placeholder : "편하게 말하듯이 적어 주세요."}
               onChange={(e) => set(e.target.value)}
             />
-            <p className="mt-2 text-[15px] text-cocoa-light">
-              🎤 타자가 어려우면 스마트폰 키보드의 마이크 버튼을 눌러 말로 입력해도 됩니다.
-            </p>
+            <MicHint />
           </>
         )}
         {isShortInput && (
-          <input
-            aria-labelledby="q-title"
-            className={`${field} min-h-[56px]`}
-            value={raw}
-            placeholder={q.placeholder}
-            onChange={(e) => set(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.nativeEvent.isComposing && canNext) goNext();
-            }}
-          />
+          <>
+            <input
+              aria-labelledby="q-title"
+              className={`${field} min-h-[56px]`}
+              value={raw}
+              placeholder={q.placeholder}
+              onChange={(e) => set(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && canNext) goNext();
+              }}
+            />
+            <MicHint />
+          </>
         )}
         {!isLong && !isShortInput && (
           <div
@@ -1386,24 +1434,28 @@ function Coach({ consent }: { consent: Consent }) {
             {q.options!.map((opt) => {
               const selected =
                 q.kind === "multi" ? Array.isArray(value) && value.includes(opt) : value === opt;
+              const full =
+                q.kind === "multi" && !!q.max && !selected && Array.isArray(value) && value.length >= q.max;
               return (
                 <button
                   key={opt}
                   type="button"
                   role={q.kind === "choice" ? "radio" : "checkbox"}
                   aria-checked={selected}
+                  disabled={full}
                   onClick={() => {
                     if (q.kind === "multi") {
                       const cur = Array.isArray(value) ? value : [];
                       set(selected ? cur.filter((x) => x !== opt) : [...cur, opt]);
                     } else {
-                      set(opt);
+                      // With a free-text box, tapping the picked option again un-picks it.
+                      set(selected && q.detail ? "" : opt);
                     }
                   }}
-                  className={`flex min-h-[56px] items-center gap-3 rounded-2xl border-2 px-5 text-left text-[18px] transition-colors ${
+                  className={`flex min-h-[56px] items-center gap-3 rounded-2xl border-2 px-5 text-left text-[18px] transition-colors disabled:opacity-40 ${
                     selected
                       ? "border-accent bg-surface font-semibold text-foreground"
-                      : "border-border bg-background text-cocoa hover:border-accent"
+                      : "border-border bg-background text-cocoa hover:border-accent disabled:hover:border-border"
                   }`}
                 >
                   <span
@@ -1418,13 +1470,36 @@ function Coach({ consent }: { consent: Consent }) {
                 </button>
               );
             })}
+            {q.kind === "multi" && q.max && Array.isArray(value) && value.length >= q.max && (
+              <p className="text-[16px] text-cocoa-light" role="status">
+                {q.max}개까지 고를 수 있어요. 바꾸고 싶으면 고른 것을 한 번 더 눌러 빼 주세요.
+              </p>
+            )}
+          </div>
+        )}
+        {dkey && (
+          <div className="mt-5">
+            <label htmlFor="q-detail" className="text-[17px] font-semibold text-foreground">
+              직접 쓰기 <span className="font-normal text-cocoa-light">(선택)</span>
+            </label>
+            <input
+              id="q-detail"
+              className={`${field} mt-2 min-h-[56px]`}
+              value={detailRaw}
+              placeholder={q.detail}
+              onChange={(e) => setAnswers((a) => ({ ...a, [dkey]: e.target.value }))}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.nativeEvent.isComposing && canNext) goNext();
+              }}
+            />
+            <MicHint />
           </div>
         )}
       </div>
 
       <div className="mt-10 flex flex-wrap items-center gap-3">
         <button type="button" className={primaryBtn} disabled={!canNext} onClick={goNext}>
-          {str(value) || !(q.optional || probe) ? "다음 →" : "건너뛰기 →"}
+          {answered || !(q.optional || probe) ? "다음 →" : "건너뛰기 →"}
         </button>
         {history.length > 1 && (
           <button type="button" className={secondaryBtn} onClick={goBack}>
@@ -1445,9 +1520,119 @@ function Coach({ consent }: { consent: Consent }) {
   );
 }
 
+function MicHint() {
+  return (
+    <p className="mt-2 text-[15px] leading-relaxed text-cocoa-light">
+      🎤 타자가 어려우면 스마트폰 키보드의 마이크 버튼을 눌러 말로 입력해도 됩니다. 교실처럼 주변에서 말소리가
+      들리면 다른 사람 말도 같이 적힐 수 있으니, 다 말한 뒤 한 번 읽어 봐 주세요.
+    </p>
+  );
+}
+
 /* ── fill-in-the-blank templates ─────────────────────────────── */
 
 const splitTpl = (tpl: string) => tpl.split(/\{([^}]+)\}/);
+
+/* particles:start — pure helpers (no React); scripts/particle-check.mjs runs them. */
+
+/** Final sound of the text's last syllable/digit: no batchim, ㄹ, other batchim, or unknown. */
+function finalSound(text: string): "none" | "rieul" | "other" | null {
+  const c = text.replace(/[\s)\]}"'”’.,!?…~·-]+$/, "").slice(-1);
+  if (!c) return null;
+  const code = c.charCodeAt(0) - 0xac00;
+  if (code >= 0 && code < 11172) {
+    const jong = code % 28;
+    return jong === 0 ? "none" : jong === 8 ? "rieul" : "other";
+  }
+  if (c === "%") return "none"; // 퍼센트
+  // Read as Korean: 일·칠·팔 end in ㄹ; 이·사·오·구 have none; 삼·육·영(and 십·백·천·만 for trailing 0) other.
+  if (/\d/.test(c)) return "178".includes(c) ? "rieul" : "2459".includes(c) ? "none" : "other";
+  return null;
+}
+
+/** Particle pairs [after a batchim, after a vowel], longest first. `word` = must
+    stand alone (next char is not Hangul), so "이번" isn't read as particle "이". */
+const PARTICLES: { c: string; v: string; word?: boolean }[] = [
+  { c: "이에요", v: "예요" },
+  { c: "이지만", v: "지만" },
+  { c: "이라", v: "라" },
+  { c: "이었", v: "였" },
+  { c: "으로", v: "로" },
+  { c: "을", v: "를", word: true },
+  { c: "은", v: "는", word: true },
+  { c: "이", v: "가", word: true },
+  { c: "과", v: "와", word: true },
+];
+
+/** Words that merely end like a particle ("고양이", "휴가", "결과"). */
+const NOT_PARTICLE = [
+  "고양이", "원숭이", "거북이", "놀이", "벌이", "맞벌이", "먹이", "길이", "높이", "깊이", "넓이",
+  "휴가", "작가", "화가", "평가", "요가", "대가", "결과", "효과", "성과", "학과",
+];
+
+const pickForm = (p: { c: string; v: string }, fin: ReturnType<typeof finalSound>) =>
+  fin === null ? null : fin === "none" || (fin === "rieul" && p.c === "으로") ? p.v : p.c;
+
+/** Join one filled blank to the frame text right after it: fix the particle to
+    match the blank's last syllable, and drop a particle / word said twice. */
+function joinSeam(fill: string, right: string): [string, string] {
+  for (const p of PARTICLES) {
+    const hit = [p.c, p.v].find(
+      (f) => right.startsWith(f) && !(p.word && /^[가-힣]/.test(right.slice(f.length))),
+    );
+    if (!hit) continue;
+    const rest = right.slice(hit.length);
+    // The learner already typed the particle ("작업을" + "을", "증이" + "가").
+    for (const f of [p.c, p.v]) {
+      const stem = fill.slice(0, -f.length);
+      const lastWord = fill.split(/\s+/).pop() ?? "";
+      if (
+        stem &&
+        fill.endsWith(f) &&
+        pickForm(p, finalSound(stem)) === f &&
+        !NOT_PARTICLE.includes(lastWord) &&
+        (p.c !== "으로" || f === "으로" || finalSound(stem) === "rieul")
+      )
+        return [fill, rest];
+    }
+    return [fill, (pickForm(p, finalSound(fill)) ?? hit) + rest];
+  }
+  if (/^\s/.test(right)) {
+    // "{몇 년} 동안" + "10년 동안" → one "동안".
+    const next = right.trim().split(/\s+/)[0]?.replace(/[.,!?]+$/, "");
+    const words = fill.split(/\s+/);
+    if (next && words.length > 1 && words[words.length - 1] === next) return [words.slice(0, -1).join(" "), right];
+  } else {
+    // "{어디서}에서" + "식당에서", "{장점}입니다" + "성실함입니다".
+    const next = right.match(/^[가-힣]+/)?.[0];
+    if (next && (next.length >= 2 || next === "에") && fill.length > next.length && fill.endsWith(next))
+      return [fill.slice(0, -next.length), right];
+  }
+  return [fill, right];
+}
+
+/** Build the sentence from splitTpl() parts (odd = blanks) and the typed fills. */
+function composeTemplate(parts: string[], fills: Record<number, string>, empty = "[  ]") {
+  const out = parts.slice();
+  for (let i = 1; i < out.length; i += 2) {
+    let fill = (fills[i] ?? "").trim().replace(/\s+/g, " ");
+    if (!fill) {
+      out[i] = empty;
+      continue;
+    }
+    // "저는 {…}" + "저는 운전을…" → one "저는".
+    const left = out[i - 1];
+    if (/\s$/.test(left)) {
+      const prev = left.trim().split(/\s+/).pop();
+      const words = fill.split(" ");
+      if (prev && words.length > 1 && words[0] === prev) fill = words.slice(1).join(" ");
+    }
+    [out[i], out[i + 1]] = joinSeam(fill, out[i + 1] ?? "");
+  }
+  return out.join("");
+}
+
+/* particles:end */
 
 /** Collapsed card: the frame with each blank shown as an underlined hint. */
 function TemplatePreview({ tpl }: { tpl: string }) {
@@ -1480,25 +1665,31 @@ function TemplateFill({
   const [fills, setFills] = useState<Record<number, string>>({});
   const filled = Object.values(fills).some((v) => v.trim());
 
-  const compose = () =>
-    parts.map((part, i) => (i % 2 ? fills[i]?.trim() || "[  ]" : part)).join("");
+  const compose = () => composeTemplate(parts, fills);
 
   return (
     <div className="rounded-2xl border-2 border-accent bg-surface p-4">
-      <p className="mb-2 text-[15px] text-cocoa-light">밑줄 칸을 눌러 채워 주세요. 모르는 칸은 비워 둬도 돼요.</p>
-      <div className="text-[18px] leading-[2.6] text-foreground">
+      <p className="mb-2 text-[15px] text-cocoa-light">
+        밑줄 칸을 눌러 채워 주세요. 칸 아래 작은 글씨는 무엇을 쓸지 알려 주는 안내라서 그대로 쓰지 않아도 돼요.
+        모르는 칸은 비워 둬도 돼요.
+      </p>
+      <div className="text-[18px] leading-[2.4] text-foreground">
         {parts.map((part, i) =>
           i % 2 ? (
-            <input
-              key={i}
-              aria-label={part}
-              placeholder={part}
-              value={fills[i] ?? ""}
-              onChange={(e) => setFills((f) => ({ ...f, [i]: e.target.value }))}
-              autoFocus={i === 1}
-              className="mx-1 inline-block max-w-full rounded-lg border-b-2 border-accent bg-background px-2 py-1 align-baseline text-[18px] leading-normal text-foreground placeholder:text-cocoa-light focus:outline-none"
-              style={{ width: `${Math.min(Math.max(part.length, 4) + 2, 22)}em` }}
-            />
+            // The hint sits under the box, not inside it, so it isn't copied word for word.
+            <span key={i} className="mx-1 inline-flex max-w-full flex-col align-top leading-normal">
+              <input
+                aria-label={part}
+                value={fills[i] ?? ""}
+                onChange={(e) => setFills((f) => ({ ...f, [i]: e.target.value }))}
+                autoFocus={i === 1}
+                className="inline-block max-w-full rounded-lg border-b-2 border-accent bg-background px-2 py-1 text-[18px] leading-normal text-foreground focus:outline-none"
+                style={{ width: `${Math.min(Math.max(part.length, 4) + 2, 22)}em` }}
+              />
+              <span aria-hidden className="mt-0.5 px-1 text-[13px] leading-tight text-cocoa-light">
+                ↑ {part}
+              </span>
+            </span>
           ) : (
             <span key={i}>{part}</span>
           ),
